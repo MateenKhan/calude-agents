@@ -1,0 +1,31 @@
+# systemd unit for the CENTRAL orchestrator loop. Copy to
+# /etc/systemd/system/agent-orchestrator.service, edit the paths/user, then:
+#   systemctl daemon-reload && systemctl enable --now agent-orchestrator
+[Unit]
+Description=Agent Orchestrator (autonomous scout + fixer loop)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Environment=HOME=/root
+Environment=PYTHONUNBUFFERED=1
+# HOME + full PATH so claude/git/tmux/node resolve, and the shared tmux socket is reachable.
+Environment=PATH=/root/.local/bin:/usr/local/bin:/usr/bin:/bin
+# Resource governor (see .env.example)
+Environment=ORCH_MAX_ACTIVE=3
+Environment=ORCH_MIN_MEM_MB=2000
+Environment=ORCH_MIN_FIX_BACKLOG=50
+WorkingDirectory=/PATH/TO/agent-orchestrator/central
+# --scouts = discovery/finder agents ; --fixers = code-fix agents.
+# Put the SAME id in both pools to MERGE the roles (one agent that finds AND fixes).
+ExecStart=/usr/bin/python3 orchestrator.py core run --scouts emp-1001 --fixers emp-1001 --interval 30
+Restart=always
+RestartSec=5
+OOMScoreAdjust=-600
+# Don't tear down the agent tmux sessions when the service stops/restarts.
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target
